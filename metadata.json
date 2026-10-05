@@ -1,0 +1,6 @@
+{
+  "name": "Betrayal Legacy Campaign & Game System",
+  "description": "Interactive Betrayal Legacy board game engine and campaign assistant with authentic assets, tile exploration, haunt roll tracker, family chronicles, and rules guidance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

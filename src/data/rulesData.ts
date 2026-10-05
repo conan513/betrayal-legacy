@@ -1,0 +1,196 @@
+export interface RuleSection {
+  id: string;
+  title: string;
+  category: string;
+  summary: string;
+  details: string[];
+}
+
+export const RULES_CATALOG: RuleSection[] = [
+  {
+    id: 'turn_order',
+    title: 'Turn Sequence',
+    category: 'Core Gameplay',
+    summary: 'Each player turn consists of Movement, Tile Discovery, Card Resolution, and Actions.',
+    details: [
+      '1. Movement: At the start of your turn, you have movement points equal to your character’s current Speed value.',
+      '2. Moving between tiles: Moving into an adjacent room costs 1 movement point. Both rooms must have open, connecting doorways facing each other (you cannot pass through solid walls).',
+      '3. Discovering a Room: Moving through an open doorway into an unexplored space costs 1 movement point and draws the top tile for that floor.',
+      '4. Tile Placement: The new tile must be placed and rotated so that at least one of its doors connects to the doorway you just moved through.',
+      '5. Room Symbols & Cards: If the new room has an Event, Item, or Omen symbol, draw the corresponding card immediately. Drawing a card ends your movement for the turn.',
+      '6. Empty Rooms: If the new room has NO symbol (blank), you do not draw a card. You may continue your turn and keep moving if you have movement points remaining.',
+      '7. Floor Transitions: Grand Staircase connects to Upper Landing, Front Steps connect to Entrance Hall, and Cellar Stairs connect to Basement Landing (1 movement point each).',
+      '8. Once per turn during the Haunt, you may attack an opponent or monster in your room.',
+    ],
+  },
+  {
+    id: 'dice_rolls',
+    title: 'Dice & Trait Rolls',
+    category: 'Core Gameplay',
+    summary: 'Betrayal dice have 6 sides with values: 0, 0, 1, 1, 2, 2. (Average roll is 1 pip per die).',
+    details: [
+      'When an event or rule requires a Trait Roll (Might, Speed, Sanity, or Knowledge), roll a number of Betrayal dice equal to your character’s current trait value.',
+      'Sum all pips to determine your result.',
+      'If you take Physical Damage, you choose how to divide the loss between Might and Speed.',
+      'If you take Mental Damage, you choose how to divide the loss between Sanity and Knowledge.',
+      'Before the Haunt begins: No trait can drop to the skull (index 0). Trait values stop at 1.',
+      'After the Haunt begins: Dropping to index 0 kills the character!',
+    ],
+  },
+  {
+    id: 'haunt_roll',
+    title: 'The Haunt Roll',
+    category: 'The Haunt',
+    summary: 'Every time an Omen card is drawn, the active player must make a Haunt Roll.',
+    details: [
+      'In Betrayal Legacy, roll dice equal to the number of Omens currently in play (or roll 8 Betrayal dice).',
+      'If the roll total is LESS than the number of Omens currently in play, THE HAUNT BEGINS!',
+      'The player who triggered the haunt consults the Chapter / Haunt Chart to reveal the Traitor.',
+      'The Traitor reads the Traitor’s Tome in secret, while the remaining players read the Secrets of Survival.',
+    ],
+  },
+  {
+    id: 'combat',
+    title: 'Attacking & Combat',
+    category: 'The Haunt',
+    summary: 'After the Haunt begins, you may make one attack per turn against an opponent in your room.',
+    details: [
+      'Melee Attack: Roll your current Might. The defender rolls their current Might.',
+      'The side with the higher roll inflicts Physical Damage equal to the difference in roll totals.',
+      'Ranged Attack (e.g. Gun): Defender does not roll back damage against the ranged attacker if they lose.',
+      'Mental Attack (e.g. Sanity/Knowledge): Both sides roll the specified mental trait. Loser takes mental damage.',
+      'Monsters cannot be killed unless a Haunt rule specifies. When defeated, monsters are Stunned (cannot move or attack on their next turn).',
+    ],
+  },
+  {
+    id: 'heirloom_rules',
+    title: 'Heirloom Items & Family Relics',
+    category: 'Legacy Campaign',
+    summary: 'During the campaign, items can become Heirloomed to a specific Family (Strict Rule: Maximum 1 Heirloom per Family per Chapter).',
+    details: [
+      '1. Heirloom Creation Limit: Each family may designate at most ONE item as an Heirloom per chapter (typically at the end of the chapter during the epilogue/cleanup, or when an event card explicitly instructs).',
+      '2. Crest Sticker: Place your Family Crest sticker permanently on the heirloom box of the Item card. Once heirloomed, it remains bound to your bloodline forever.',
+      '3. Heirloom Bonus: When any descendant of your family holds an item heirloomed to your family, they gain the special "Heirloom Bonus" printed on the card (e.g. re-rolling blanks in combat, double healing, or immunity to ambush).',
+      '4. Usage by Others: Other players can still hold and use the item, but they only get the normal effect, NOT the Heirloom Bonus.',
+      '5. Theft Immunity in Combat: When a player defeats an opponent by 2 or more in combat, they may steal an item—BUT Family Heirlooms can NEVER be stolen! Ancestral relics are protected.',
+      '6. Starting Equipment in Later Eras: Heirloomed items become part of the family treasury, passing down directly into the hands of descendants in subsequent chapters.',
+    ],
+  },
+  {
+    id: 'ghost_tokens',
+    title: 'Ghost Tokens & Death',
+    category: 'Legacy Campaign',
+    summary: 'When a hero dies, their spirit remains tied to the room where they took their final breath.',
+    details: [
+      'Place a Ghost Token on the room tile where the hero died.',
+      'Record the hero’s name, family, year, and cause of death in the Family Crypt.',
+      'In future chapters, exploring a room with a Ghost Token allows players to commune with their ancestor for guidance, or triggers eerie haunting events.',
+    ],
+  },
+  {
+    id: 'bleak_journal',
+    title: 'The Bleak Journal',
+    category: 'Legacy Campaign',
+    summary: 'The narrative chronicle of the estate across 350 years.',
+    details: [
+      'Whenever an instruction tells you to "Read entry X in the Bleak Journal", look up that entry.',
+      'Never read entries before you are directed to do so.',
+      'Entries introduce new tiles, unlock Purgatory cards, and reveal the dark history of the house.',
+    ],
+  },
+  {
+    id: 'floors_stairs',
+    title: 'Floors, Stairs & Elevators',
+    category: 'Movement',
+    summary: 'The house has four distinct regions: Ground, Upper, Basement, and Outside.',
+    details: [
+      'Grand Staircase connects Ground Floor to Upper Landing (cost: 1 movement).',
+      'Basement Landing connects to Ground Floor via Cellar stairs, Coal Chute, or Mystic Elevator.',
+      'Entrance Hall threshold connects directly to Front Steps & Lawn (Outside).',
+      'Mystic Elevator: When entered, roll 2 dice to determine which floor it shifts to!',
+    ],
+  },
+  {
+    id: 'prologue_restrictions',
+    title: 'Prologue Setup & Component Restrictions (1666)',
+    category: 'Legacy Campaign',
+    summary: 'In the 1666 Prologue, the game is strictly limited to pioneer-era components and primeval grounds.',
+    details: [
+      '1. Floors Available: Ground, Upper, and Outside grounds ONLY. The Basement floor has NOT been excavated yet and is completely sealed.',
+      '2. No Basement Landing: There is no Basement Landing tile in 1666, and the cellar hatch in the Foyer is nailed shut until Chapter 1.',
+      '3. Pioneer Deck Restrictions: Only 19 period-appropriate Pioneer room tiles are shuffled into the draw stack. All 8 cellar/basement tiles and modern rooms remain locked in Purgatory.',
+      '4. Period Cards Only: Only 1666 colonial cards (Flintlock, Salve, Lantern, Holy Relic, Bell of Sorrow, Blood Dagger) are present in the active Event, Item, and Omen decks. Industrial, military, and modern era cards are sealed in Purgatory.',
+      '5. Instant Haunt Awakening: Under the blood moon of 1666, the Haunt triggers immediately upon drawing the very first Omen card!',
+    ],
+  },
+  {
+    id: 'purgatory_lifecycle',
+    title: 'Purgatory Box & Card Lifecycle',
+    category: 'Legacy Campaign',
+    summary: 'How cards and tiles enter, unlock, or are permanently retired across the 13-chapter campaign.',
+    details: [
+      '1. Purgatory Box: Contains all future tiles, items, and special event cards. Components are sealed here until unlocked by story milestones or Bleak Journal entries.',
+      '2. Chapter 1 Expansion (1690): The cellar is dug! Basement Landing is placed, 8 subterranean tiles are shuffled into the tile deck, and Card 200 (The Bloodied Key) is unsealed from Purgatory into the Item deck.',
+      '3. Bleak Journal & Haunt Unlocks: Winning or losing chapters directs players to open specific numbered cards from the Purgatory box (e.g. Card 205 Ghostly Compass, Card 231 Cursed Ledger, Card 245 Powder Keg).',
+      '4. Buried / Retired Cards: Certain events or tragic outcomes permanently "bury" or retire a card or tile from the campaign. These are removed from all future decks.',
+      '5. Family Heirlooms: Items marked with a family crest carry over across generations, starting in the hands of future descendants in later eras.',
+    ],
+  },
+  {
+    id: 'card_activations_and_tallies',
+    title: 'Card Activations & Tally Marks [❌]',
+    category: 'Cards & Items',
+    summary: 'How item abilities, weapons, consumables, and legacy tally marks work during play.',
+    details: [
+      '1. Activating Items: Open your Character Sheet by clicking on your hero portrait. Click the "Use" button under any item or omen in your inventory to trigger its active power.',
+      '2. Healing Salve: Consumable tincture that restores +2 points to any Physical Trait (Might or Speed). Discarded after use unless heirloomed.',
+      '3. Brass Lantern: Grants +1 Speed while exploring dark rooms and protects against ambushes.',
+      '4. Holy Relic: Grants +1 Sanity and repels supernatural evil; activating it in a room with a monster stuns the beast!',
+      '5. Rope & Grapple: Allows crossing chasms and ascending to upper floors (+2 movement).',
+      '6. Weapons (Flintlock, Blood Dagger, Silver Bullets): Equips your hero with bonus dice in combat, ranged engagement, and unholy precision.',
+      '7. Tally Marks [❌]: Cards like The Whispering Mirror, The Bell of Sorrow, and The Blood Dagger have checkboxes. Click "+X" when triggering their conditions. When all checkboxes are filled, the card triggers an unseal, opens a Bleak Journal entry, or is PERMANENTLY DESTROYED!',
+    ],
+  },
+  {
+    id: 'deck_inspector_and_cards',
+    title: 'Deck Inspector & Purgatory Vault',
+    category: 'Cards & Items',
+    summary: 'Inspect active and locked decks anytime through the header deck manager.',
+    details: [
+      '1. Open Deck Inspector: Click the Cards icon in the top header bar to inspect all decks.',
+      '2. Active Decks: View cards currently in circulation for the Event, Item, and Omen draw stacks.',
+      '3. Purgatory Vault: View cards still waiting to be unsealed across the 350-year timeline.',
+      '4. Retired & Destroyed: View the graveyard of cards that were permanently torn up or retired from your unique legacy campaign.',
+    ],
+  },
+  {
+    id: 'legacy_stickers',
+    title: 'Legacy Stickers & Estate Inscriptions',
+    category: 'Legacy Campaign',
+    summary: 'Permanently customize the manor with Ghost, Secret Passage, Plank, Blood Sigil, and Family Crest stickers.',
+    details: [
+      '1. Sticker Book: Open the Sticker Book anytime by clicking the Tag [🏷️] icon in the top header or on the board controls.',
+      '2. Ghost Stickers (👻): Placed when a hero dies or when directed by the Bleak Journal (e.g. Entry 1). Future generations can commune with the spectral energy.',
+      '3. Secret Passage Stickers (🚪): Create hidden corridors and trapdoors connecting rooms across the manor.',
+      '4. Plank / Barricade Stickers (🪵): Reinforced timbers and barricades that cover chasms or hinder monster charges.',
+      '5. Blood Sigils (🩸): Unholy ritual rúnas inscribed in blood (e.g. Entry 13 on the Hearth).',
+      '6. Family Domain Crests (🛡️): Permanently marks a room as your family ancestral seat, granting heirloom protection and safe sanctuary.',
+      '7. Permanent Preservation: All applied stickers are stored in your campaign state and remain on the room tiles for all future chapters across the 350-year timeline!',
+    ],
+  },
+  {
+    id: 'special_room_actions',
+    title: 'Unique Room Actions & Interactive Features',
+    category: 'Core Gameplay',
+    summary: 'Certain rooms provide unique interactions, stat boosts, shortcuts, or trials.',
+    details: [
+      '1. Hearth: Resting at the stone fireplace restores +1 Physical Trait (Might). During the Haunt, dousing the brazier is vital to extinguishing dark rituals.',
+      '2. Library: Once per exploration, roll Knowledge 4+ to decipher ancient tomes and permanently gain +1 Knowledge.',
+      '3. Graveyard: Digging into consecrated ground requires a Sanity roll: 4+ yields a buried Item, while failure inflicts -1 Sanity from ghastly cries.',
+      '4. Vault: Heavy iron combination locks. Roll Knowledge 5+ to crack the mechanism and loot 2 Item cards!',
+      '5. Gallery: High second-floor balcony overlooking the ballroom. Heroes can leap down directly into the Ballroom on the Ground floor (Speed 4+ avoids 1 Might fall damage).',
+      '6. Mystic Elevator: Clockwork cage lift. Stepping inside triggers a 2-dice roll shifting the elevator and passenger between Basement, Ground, or Upper floors.',
+      '7. Natural Water Sources (Creek, Pond, Kitchen): Allows heroes to fetch buckets of water needed to extinguish ritual fires or cleanse cursed tiles.',
+    ],
+  },
+];
