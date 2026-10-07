@@ -69,3 +69,112 @@
 .dice-tumble {
   animation: diceTumble 0.5s ease-out;
 }
+
+/* 3D Card Flip & Suspense Animations */
+.perspective-1000 {
+  perspective: 1200px;
+  -webkit-perspective: 1200px;
+}
+
+.transform-style-3d {
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden !important;
+  -webkit-backface-visibility: hidden !important;
+}
+
+.card-face-front {
+  transform: rotateY(180deg);
+  -webkit-transform: rotateY(180deg);
+}
+
+.card-face-back {
+  transform: rotateY(0deg);
+  -webkit-transform: rotateY(0deg);
+}
+
+.card-flipped {
+  transform: rotateY(180deg);
+  -webkit-transform: rotateY(180deg);
+}
+
+
+@keyframes cardDrawFloat {
+  0% {
+    transform: scale(0.6) translateY(60px) rotate(-8deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.05) translateY(-10px) rotate(2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.card-draw-enter {
+  animation: cardDrawFloat 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes suspensePulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 25px rgba(234, 179, 8, 0.3), inset 0 0 15px rgba(234, 179, 8, 0.2);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 45px rgba(234, 179, 8, 0.6), inset 0 0 30px rgba(234, 179, 8, 0.4);
+    transform: scale(1.02);
+  }
+}
+
+.suspense-glow-amber {
+  animation: suspensePulseGlow 2s infinite ease-in-out;
+}
+
+@keyframes omenPulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 30px rgba(239, 68, 68, 0.4), inset 0 0 20px rgba(239, 68, 68, 0.2);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 55px rgba(239, 68, 68, 0.8), inset 0 0 35px rgba(239, 68, 68, 0.5);
+    transform: scale(1.02);
+  }
+}
+
+.suspense-glow-red {
+  animation: omenPulseGlow 1.8s infinite ease-in-out;
+}
+
+@keyframes eventPulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 30px rgba(168, 85, 247, 0.3), inset 0 0 20px rgba(168, 85, 247, 0.2);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 50px rgba(168, 85, 247, 0.7), inset 0 0 35px rgba(168, 85, 247, 0.4);
+    transform: scale(1.02);
+  }
+}
+
+.suspense-glow-purple {
+  animation: eventPulseGlow 2s infinite ease-in-out;
+}
+
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-150%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(250%) skewX(-20deg);
+  }
+}
+
+.shimmer-effect {
+  animation: shimmerSweep 2.5s infinite;
+}

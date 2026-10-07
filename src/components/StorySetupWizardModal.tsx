@@ -60,6 +60,7 @@ export const StorySetupWizardModal: React.FC = () => {
   };
 
   const [startingPlayerIndex, setStartingPlayerIndex] = useState<number>(0);
+  const [resetToCleanState, setResetToCleanState] = useState<boolean>(chapter.id === 0);
 
   if (!showSetupWizard) return null;
 
@@ -108,7 +109,13 @@ export const StorySetupWizardModal: React.FC = () => {
       console.warn('Storage unavailable', e);
     }
     soundManager.playThunder();
-    startChapter(chapter.id, selectedFamilies, aiFlags.slice(0, playerCount));
+    startChapter(
+      chapter.id,
+      selectedFamilies,
+      aiFlags.slice(0, playerCount),
+      undefined,
+      resetToCleanState
+    );
     setShowSetupWizard(false);
   };
 
@@ -614,6 +621,42 @@ export const StorySetupWizardModal: React.FC = () => {
                   <span>👥 <strong>Telepesek:</strong> {playerCharacters.map(c => c.name).join(', ')}</span>
                   <span className="font-mono text-emerald-400 font-bold">{playerCount} Fő</span>
                 </div>
+              </div>
+
+              {/* Clean Start / Reset Legacy Toggle */}
+              <div
+                onClick={() => {
+                  setResetToCleanState(!resetToCleanState);
+                  soundManager.playCardFlip();
+                }}
+                className={`p-3.5 rounded-xl border flex items-center justify-between cursor-pointer transition-all ${
+                  resetToCleanState
+                    ? 'bg-amber-950/70 border-amber-500 text-amber-200 ring-1 ring-amber-500/50'
+                    : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:border-zinc-700'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-5 h-5 rounded-md flex items-center justify-center border transition-colors ${
+                    resetToCleanState ? 'bg-amber-500 border-amber-400 text-black' : 'border-zinc-700 bg-zinc-900'
+                  }`}>
+                    {resetToCleanState && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                  </div>
+                  <div>
+                    <h5 className="font-gothic font-bold text-xs text-amber-100 flex items-center gap-1.5">
+                      <span>Tiszta Új Játék (Lapok és kastély alaphelyzetbe állítása)</span>
+                    </h5>
+                    <p className="text-[10px] text-zinc-400 leading-snug">
+                      Minden korábbi játék matricája (Köd, Szellem, Átjáró, Barikád, Vérpecsét) és kártyamódosítása törlődik.
+                    </p>
+                  </div>
+                </div>
+                <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
+                  resetToCleanState
+                    ? 'bg-emerald-950/80 text-emerald-300 border-emerald-700'
+                    : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+                }`}>
+                  {resetToCleanState ? '🧹 Tiszta Alap' : '📜 Folytatás'}
+                </span>
               </div>
             </div>
           )}

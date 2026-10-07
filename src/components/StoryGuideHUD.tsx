@@ -39,6 +39,10 @@ export const StoryGuideHUD: React.FC = () => {
     performBloodSacrifice,
     triggerCombatModal,
     executeRoomSpecialAction,
+    useSecretPassage,
+    communeWithGhost,
+    restAtPlankBarricade,
+    communeWithBloodSigil,
     setShowSetupWizard,
     setShowHauntModal,
     setShowBleakJournal,
@@ -293,6 +297,50 @@ export const StoryGuideHUD: React.FC = () => {
                      activePlayerTile.name === 'Gallery' ? '🎭 Leugrás a Bálterembe' :
                      activePlayerTile.name === 'Mystic Elevator' ? '⚙️ Lift Aktiválása' : 'Szoba Akció'}
                   </span>
+                </button>
+              )}
+
+              {/* Secret Passage Shortcut in StoryGuideHUD */}
+              {activePlayerTile?.passageToken && (
+                <button
+                  onClick={() => useSecretPassage()}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-yellow-950/90 hover:bg-yellow-900 border border-yellow-500 text-yellow-200 text-[11px] font-gothic font-bold transition-all shadow"
+                  title="Átlépés a rejtett csapóajtón a kastély másik felébe!"
+                >
+                  <span>🚪 Titkos Átjáró</span>
+                </button>
+              )}
+
+              {/* Ghost Commune Shortcut in StoryGuideHUD */}
+              {activePlayerTile?.ghostToken && (
+                <button
+                  onClick={() => communeWithGhost()}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-950/90 hover:bg-cyan-900 border border-cyan-400 text-cyan-200 text-[11px] font-gothic font-bold transition-all shadow"
+                  title="Szellemidézés és ősök meghallgatása"
+                >
+                  <span>👻 Szellem Idézése</span>
+                </button>
+              )}
+
+              {/* Plank Barricade Shortcut in StoryGuideHUD */}
+              {activePlayerTile?.plankToken && !activePlayerTile?.specialRule && (
+                <button
+                  onClick={() => restAtPlankBarricade()}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-900/90 hover:bg-amber-800 border border-amber-600 text-amber-200 text-[11px] font-gothic font-bold transition-all shadow"
+                  title="Pihenés a deszkázott barikád védelmében (+1 Erő)"
+                >
+                  <span>🪵 Menedék (+1 Erő)</span>
+                </button>
+              )}
+
+              {/* Blood Sigil Shortcut in StoryGuideHUD */}
+              {activePlayerTile?.bloodSigilToken && !activePlayerTile?.specialRule && (
+                <button
+                  onClick={() => communeWithBloodSigil()}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-950/90 hover:bg-red-900 border border-red-500 text-red-200 text-[11px] font-gothic font-bold transition-all shadow animate-pulse"
+                  title="Vér Rúna sötét hatalmának érintése"
+                >
+                  <span>🩸 Vér Rúna</span>
                 </button>
               )}
 

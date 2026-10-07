@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import {
   Floor,
   FamilyId,
@@ -13,6 +13,7 @@ import {
   PendingTile,
   HauntProgress,
   BleakJournalEntry,
+  FamilyProgress,
 } from '../types/game';
 import { CHAPTERS_DATA } from '../data/chaptersData';
 import { INITIAL_FAMILIES, getCharacterForEra } from '../data/charactersData';
@@ -44,16 +45,73 @@ import { findBestTileRotation, computeAIAction } from '../utils/botEngine';
 
 const STORAGE_KEY = 'betrayal_legacy_save_v1';
 
-const DEFAULT_CAMPAIGN_STATE: CampaignState = {
+export const getFreshInitialFamilies = (): Record<FamilyId, FamilyProgress> => ({
+  green: {
+    familyId: 'green',
+    name: 'Greenwood Family',
+    color: '#15803d',
+    crestImage: '/assets/tokens/crest_green.png',
+    heirlooms: [],
+    deceasedMembers: [],
+    winsAsSurvivor: 0,
+    winsAsTraitor: 0,
+  },
+  red: {
+    familyId: 'red',
+    name: 'Dubois Family',
+    color: '#b91c1c',
+    crestImage: '/assets/tokens/crest_red.png',
+    heirlooms: [],
+    deceasedMembers: [],
+    winsAsSurvivor: 0,
+    winsAsTraitor: 0,
+  },
+  blue: {
+    familyId: 'blue',
+    name: 'Ingram Family',
+    color: '#1d4ed8',
+    crestImage: '/assets/tokens/crest_blue.png',
+    heirlooms: [],
+    deceasedMembers: [],
+    winsAsSurvivor: 0,
+    winsAsTraitor: 0,
+  },
+  purple: {
+    familyId: 'purple',
+    name: 'De la Rosa Family',
+    color: '#7e22ce',
+    crestImage: '/assets/tokens/crest_purple.png',
+    heirlooms: [],
+    deceasedMembers: [],
+    winsAsSurvivor: 0,
+    winsAsTraitor: 0,
+  },
+  yellow: {
+    familyId: 'yellow',
+    name: 'Van Horn Family',
+    color: '#b45309',
+    crestImage: '/assets/tokens/token_0.png',
+    heirlooms: [],
+    deceasedMembers: [],
+    winsAsSurvivor: 0,
+    winsAsTraitor: 0,
+  },
+});
+
+export const getFreshCampaignState = (): CampaignState => ({
   currentChapterId: 0,
   completedChapters: [],
-  families: INITIAL_FAMILIES,
+  families: getFreshInitialFamilies(),
   history: [],
   tilesState: {},
+  cardTallyMarks: {},
   unlockedPurgatoryCards: [],
   retiredCards: [],
   retiredTiles: [],
-};
+  destroyedCards: [],
+});
+
+const DEFAULT_CAMPAIGN_STATE: CampaignState = getFreshCampaignState();
 
 interface GameContextType {
   campaign: CampaignState;
@@ -124,9 +182,12 @@ interface GameContextType {
   setShowDeckInspector: (show: boolean) => void;
   showStickerModal: boolean;
   setShowStickerModal: (show: boolean) => void;
+  showNewGameModal: boolean;
+  setShowNewGameModal: (show: boolean) => void;
+  resetManorAndCards: (targetChapterId?: number) => void;
   applyTileSticker: (
     tileName: string,
-    stickerType: 'ghost' | 'passage' | 'plank' | 'blood_sigil' | 'family_crest',
+    stickerType: 'ghost' | 'passage' | 'plank' | 'blood_sigil' | 'family_crest' | 'fog',
     familyId?: FamilyId
   ) => void;
   showSetupWizard: boolean;
@@ -145,7 +206,7 @@ interface GameContextType {
   setIsCameraFollowing: (following: boolean) => void;
 
   // Actions
-  startChapter: (chapterId: number, selectedFamilies: FamilyId[], aiFlags?: boolean[], customNames?: Record<FamilyId, string>) => void;
+  startChapter: (chapterId: number, selectedFamilies: FamilyId[], aiFlags?: boolean[], customNames?: Record<FamilyId, string>, resetLegacyState?: boolean) => void;
   setCharacterCustomName: (familyId: FamilyId, newName: string) => void;
   recordDeathCause: (characterId: string, cause: string) => void;
   movePlayer: (dx: number, dy: number) => void;
@@ -187,6 +248,10 @@ interface GameContextType {
   performBloodSacrifice: () => void;
   triggerCombatModal: () => void;
   executeRoomSpecialAction: (roomName?: string) => void;
+  useSecretPassage: (targetTileName?: string) => void;
+  communeWithGhost: () => void;
+  restAtPlankBarricade: () => void;
+  communeWithBloodSigil: () => void;
   logMessage: (msg: string) => void;
   concludeChapter: (winner: 'survivors' | 'traitor', casualties: string[], notes: string) => void;
   resetCampaign: () => void;
@@ -251,6 +316,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [availableTilesDeck, setAvailableTilesDeck] = useState<RoomTileDefinition[]>(() => 
     getTilesForChapter(campaign.currentChapterId || 0, campaign.retiredTiles || [])
   );
+  const [discardedTilesDeck, setDiscardedTilesDeck] = useState<RoomTileDefinition[]>([]);
 
   const [omenCount, setOmenCount] = useState(0);
   const [lastTriggeringOmen, setLastTriggeringOmen] = useState<Card | null>(null);
@@ -269,6 +335,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     '★ PROLOGUE (1666): The Founding of the Manor has begun.',
     '• Pioneer Setup: Ground, Upper, and Outside floors available.',
     '• BASEMENT IS SEALED: No cellar landing or basement rooms exist in 1666 (unlocks in Chapter 1).',
+    '• NO OMEN DECK IN PROLOGUE: Only Item & Event decks are in play as per official rules (Omen rooms yield Events).',
     '• 19 Pioneer tiles in the draw stack. All later era tiles & cards remain sealed in Purgatory.',
   ]);
 
@@ -285,6 +352,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [showDeckInspector, setShowDeckInspector] = useState(false);
   const [showStickerModal, setShowStickerModal] = useState(false);
   const [showMainMenu, setShowMainMenu] = useState(true);
+  const [showNewGameModal, setShowNewGameModal] = useState(false);
+  const [drawnEventCardIds, setDrawnEventCardIds] = useState<string[]>([]);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showCreditsModal, setShowCreditsModal] = useState(false);
   const [showSaveLoadModal, setShowSaveLoadModal] = useState(false);
@@ -481,7 +550,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const applyTileSticker = (
     tileName: string,
-    stickerType: 'ghost' | 'passage' | 'plank' | 'blood_sigil' | 'family_crest',
+    stickerType: 'ghost' | 'passage' | 'plank' | 'blood_sigil' | 'family_crest' | 'fog',
     familyId?: FamilyId
   ) => {
     setTiles(prev => prev.map(t => {
@@ -492,6 +561,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (stickerType === 'passage') updated.passageToken = true;
       if (stickerType === 'blood_sigil') updated.bloodSigilToken = true;
       if (stickerType === 'family_crest') updated.crestToken = familyId;
+      if (stickerType === 'fog') updated.fogToken = true;
       return updated;
     }));
 
@@ -506,6 +576,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...(stickerType === 'passage' ? { passageToken: true } : {}),
           ...(stickerType === 'blood_sigil' ? { bloodSigilToken: true } : {}),
           ...(stickerType === 'family_crest' ? { crestToken: familyId } : {}),
+          ...(stickerType === 'fog' ? { fogToken: true } : {}),
         },
       },
     }));
@@ -572,23 +643,36 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     chapterId: number,
     selectedFamilies: FamilyId[],
     aiFlags?: boolean[],
-    customNames?: Record<FamilyId, string>
+    customNames?: Record<FamilyId, string>,
+    resetLegacyState?: boolean
   ) => {
+    let activeCampaign = campaign;
+    if (resetLegacyState) {
+      activeCampaign = getFreshCampaignState();
+      activeCampaign.currentChapterId = chapterId;
+      setCampaign(activeCampaign);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(activeCampaign));
+      } catch (e) {
+        console.error('Failed to save fresh campaign:', e);
+      }
+    }
+
     const ch = CHAPTERS_DATA.find(c => c.id === chapterId) || CHAPTERS_DATA[0];
     setChapter(ch);
 
     const newPlayers = selectedFamilies.map((famId, idx) => {
       const char = getCharacterForEra(famId, ch.year);
-      const familyProg = campaign.families[famId];
+      const familyProg = activeCampaign.families[famId];
 
       // Check for custom name: explicitly passed or previously saved in campaign
-      const activeCustomName = customNames?.[famId] || familyProg?.customHeroName;
+      const activeCustomName = customNames?.[famId] || (!resetLegacyState ? familyProg?.customHeroName : undefined);
       if (activeCustomName) {
         char.name = activeCustomName;
       }
 
       // Check if this character survived a previous consecutive chapter (e.g. Chapter 0 to Chapter 1, only 24 years passed)
-      if (familyProg?.livingAncestors && familyProg.livingAncestors.length > 0) {
+      if (!resetLegacyState && familyProg?.livingAncestors && familyProg.livingAncestors.length > 0) {
         const lastAncestor = familyProg.livingAncestors[0];
         const yearsDiff = ch.year - lastAncestor.lastSurvivedYear;
         // If within human lifetime (less than 45 years passed), hero carries over as an elder survivor!
@@ -600,7 +684,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       // Give any heirloomed items from campaign
-      if (familyProg && familyProg.heirlooms.length > 0) {
+      if (!resetLegacyState && familyProg && familyProg.heirlooms.length > 0) {
         familyProg.heirlooms.forEach(hName => {
           const itemMatch = ITEMS_DECK.find(it => it.name === hName);
           if (itemMatch) {
@@ -619,29 +703,42 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setActivePlayerIndex(0);
     setCurrentFloor('ground');
     
-    // Set starting tiles and apply saved ghost/crest tokens from campaign
+    // Set starting tiles and apply saved ghost/crest tokens from campaign (or clean tiles if resetLegacyState)
     const startingTilesDefs = getInitialStartingTiles(chapterId);
     const initTiles = startingTilesDefs.map(tile => {
-      const saved = campaign.tilesState[tile.name];
-      if (saved) {
-        return {
-          ...tile,
-          ghostToken: saved.ghostToken,
-          plankToken: saved.plankToken,
-          runeToken: saved.runeToken,
-          passageToken: saved.passageToken,
-          bloodSigilToken: saved.bloodSigilToken,
-          crestToken: saved.crestToken,
-        };
+      if (!resetLegacyState) {
+        const saved = activeCampaign.tilesState[tile.name];
+        if (saved) {
+          return {
+            ...tile,
+            ghostToken: saved.ghostToken,
+            plankToken: saved.plankToken,
+            runeToken: saved.runeToken,
+            passageToken: saved.passageToken,
+            bloodSigilToken: saved.bloodSigilToken,
+            crestToken: saved.crestToken,
+            fogToken: saved.fogToken,
+          };
+        }
       }
-      return tile;
+      return {
+        ...tile,
+        ghostToken: undefined,
+        plankToken: undefined,
+        runeToken: undefined,
+        passageToken: undefined,
+        bloodSigilToken: undefined,
+        crestToken: undefined,
+        fogToken: undefined,
+      };
     });
 
     setTiles(initTiles);
     
-    // Available tile stack filtered for this chapter
-    const chapterTiles = getTilesForChapter(chapterId, campaign.retiredTiles || []);
+    // Available tile stack filtered for this chapter (clean if resetLegacyState)
+    const chapterTiles = getTilesForChapter(chapterId, !resetLegacyState ? (activeCampaign.retiredTiles || []) : []);
     setAvailableTilesDeck(chapterTiles);
+    setDiscardedTilesDeck([]);
 
     setOmenCount(0);
     setLastTriggeringOmen(null);
@@ -649,6 +746,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setHauntData(null);
     setTraitorId(null);
     setMonsters([]);
+    setPendingCard(null);
+    setPendingTile(null);
+    setDiceRollResult(null);
+    setShowDiceModal(false);
+    setShowCombatModal(false);
     setFamiliesHeirloomedThisChapter({
       green: false,
       red: false,
@@ -664,7 +766,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     // If starting Chapter 1 (1690), automatically unlock Card 200 (Bloodied Key) from Purgatory!
-    if (chapterId >= 1 && !(campaign.unlockedPurgatoryCards || []).includes(200)) {
+    if (chapterId >= 1 && !(activeCampaign.unlockedPurgatoryCards || []).includes(200)) {
       setCampaign(prev => ({
         ...prev,
         unlockedPurgatoryCards: [...new Set([...(prev.unlockedPurgatoryCards || []), 200])],
@@ -680,22 +782,36 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const speedVal = newPlayers[0].traits.speed.values[newPlayers[0].traits.speed.currentIndex] || 3;
     setMoveRemaining(speedVal);
 
-    if (chapterId === 0) {
-      logMessage('========================================================');
-      logMessage('★ PROLOGUE (1666): The Founding of the Manor begins.');
-      logMessage('• Restricted Pioneer Setup: Ground, Upper, and Outside floors.');
-      logMessage('• BASEMENT IS SEALED: No cellar landing or basement tiles exist yet.');
-      logMessage('• 19 Pioneer tiles in the draw stack. All later era tiles & cards remain sealed in Purgatory.');
-      logMessage('========================================================');
+    // Reset session drawn cards so all events are fresh
+    setDrawnEventCardIds([]);
+
+    if (resetLegacyState) {
+      setGameLog([
+        '========================================================',
+        '🧹 [TISZTA ÚJ JÁTÉK]: A kastély szobái, matricái és az eseménykártyák alaphelyzetbe lettek állítva!',
+        '• Minden korábbi matrica (Köd, Szellem, Átjáró, Barikád, Vérpecsét) eltávolítva a szobákról.',
+        '• Minden korábbi kártyajelölés, kártyakikötés és családi ereklye törölve a lapokról.',
+        '• A játék érintetlen, eredeti kastély- és kártyapakli állapottal indul.',
+        '========================================================',
+        chapterId === 0
+          ? '★ PROLOGUE (1666): The Founding of the Manor begins.'
+          : `★ CHAPTER ${chapterId}: ${ch.title} (${ch.year}) begins.`
+      ]);
     } else {
-      logMessage('========================================================');
-      logMessage(`★ CHAPTER ${chapterId}: ${ch.title} (${ch.year}) begins.`);
-      if (chapterId === 1) {
-        logMessage('• BASEMENT UNLOCKED: Excavation unearths Basement Landing and 8 subterranean tiles!');
-        logMessage('• PURGATORY UNLOCKED: Card 200 (The Bloodied Key) added to Item deck.');
+      if (chapterId === 0) {
+        logMessage('★ PROLOGUE (1666): The Founding of the Manor begins.');
+        logMessage('• Restricted Pioneer Setup: Ground, Upper, and Outside floors.');
+        logMessage('• BASEMENT IS SEALED: No cellar landing or basement tiles exist yet.');
+        logMessage('• NO OMEN DECK IN PROLOGUE: Only Item & Event decks are in play (Omen rooms yield Events).');
+        logMessage('• 19 Pioneer tiles in the draw stack. All later era tiles & cards remain sealed in Purgatory.');
+      } else {
+        logMessage(`★ CHAPTER ${chapterId}: ${ch.title} (${ch.year}) begins.`);
+        if (chapterId === 1) {
+          logMessage('• BASEMENT UNLOCKED: Excavation unearths Basement Landing and 8 subterranean tiles!');
+          logMessage('• PURGATORY UNLOCKED: Card 200 (The Bloodied Key) added to Item deck.');
+        }
+        logMessage(`• Active draw stack: ${chapterTiles.length} tiles for era ${ch.year}.`);
       }
-      logMessage(`• Active draw stack: ${chapterTiles.length} tiles for era ${ch.year}.`);
-      logMessage('========================================================');
     }
     soundManager.playThunder();
   };
@@ -898,12 +1014,54 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    // Find valid tile for this floor from deck
-    const validIndex = availableTilesDeck.findIndex(t => t.allowedFloors.includes(floor));
-    if (validIndex === -1) {
+    let currentDeck = [...availableTilesDeck];
+    let currentDiscard = [...discardedTilesDeck];
+
+    // Official Betrayal Legacy physical drawing rule:
+    // Draw tiles from the TOP of the stack one by one.
+    // Check if tile can be placed on this floor:
+    // If NOT allowed on this floor: Set aside in the discard pile!
+    // If the draw deck runs out: Reshuffle the set-aside tiles back into the deck!
+    let matchingTileDef: RoomTileDefinition | null = null;
+    let drawnAttempts = 0;
+    const maxAttempts = 120; // safety ceiling
+
+    while (drawnAttempts < maxAttempts) {
+      drawnAttempts++;
+
+      if (currentDeck.length === 0) {
+        if (currentDiscard.length === 0) {
+          // Both deck and discard pile exhausted: True Dead End!
+          break;
+        }
+        // Reshuffle discarded tiles back into the draw deck!
+        logMessage(`🔄 [PAKLI ÚJRAKEVERVE]: A szobapakli elfogyott! A félretett (${currentDiscard.length} db) szobát visszakevertük a pakliba.`);
+        soundManager.playCardFlip();
+        // Fisher-Yates shuffle
+        currentDeck = [...currentDiscard].sort(() => Math.random() - 0.5);
+        currentDiscard = [];
+      }
+
+      // Draw top tile from deck
+      const topTile = currentDeck.shift()!;
+
+      if (topTile.allowedFloors.includes(floor)) {
+        // MATCH FOUND!
+        matchingTileDef = topTile;
+        break;
+      } else {
+        // DOES NOT MATCH THIS FLOOR: Set aside!
+        currentDiscard.push(topTile);
+        logMessage(`🗂️ [FÉLRETETT SZOBA]: A húzott "${topTile.name}" szoba hátlapja nem erre a szintre való (engedélyezett: ${topTile.allowedFloors.join(', ')}). Félretéve a dobozba.`);
+      }
+    }
+
+    setAvailableTilesDeck(currentDeck);
+    setDiscardedTilesDeck(currentDiscard);
+
+    if (!matchingTileDef) {
       // Official Betrayal / Betrayal Legacy Rule:
-      // If a floor's room tile stack is exhausted, exploring that doorway reveals a False Door / Dead End:
-      // A sealed wall is placed at that location, blocking further expansion on that door.
+      // If a floor's room tile stack is completely exhausted, exploring that doorway reveals a False Door / Dead End:
       const oppDir = fromDir ? getOppositeDirection(fromDir) : 'south';
       const falseDoorDef: RoomTileDefinition = {
         index: 999,
@@ -933,11 +1091,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    const tileDef = availableTilesDeck[validIndex];
-    setAvailableTilesDeck(prev => prev.filter((_, i) => i !== validIndex));
-
     setPendingTile({
-      def: tileDef,
+      def: matchingTileDef,
       x,
       y,
       floor,
@@ -945,7 +1100,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       parentTile,
     });
 
-    soundManager.playCardFlip();
+    soundManager.playCardSwoosh();
   };
 
   // Confirm Tile placement and rotation
@@ -969,6 +1124,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       newTile.passageToken = saved.passageToken;
       newTile.bloodSigilToken = saved.bloodSigilToken;
       newTile.crestToken = saved.crestToken;
+      newTile.fogToken = saved.fogToken;
     }
 
     setTiles(prev => [...prev, newTile]);
@@ -986,26 +1142,60 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Rule:
     // If room has a symbol (event, item, omen):
     //   Draw corresponding card. Drawing a card ends movement!
-    // If room has NO symbol:
-    //   Player does NOT draw a card and CAN continue moving if moves remain!
+    // In Prologue (Chapter 0 1666): Official rule states NO Omen deck exists; omen rooms yield Event cards!
     if (newTile.symbol !== 'none') {
       setMoveRemaining(0);
-      logMessage(`${activePlayer.name} discovered ${newTile.name} (${newTile.symbol.toUpperCase()})! Drawing a card ends movement.`);
       setPendingTile(null);
-      drawCard(newTile.symbol);
+      if (newTile.symbol === 'omen' && (chapter.id === 0 || activeOmensDeck.length === 0)) {
+        logMessage(`📜 [PROLÓGUS SZABÁLY (1666)]: ${newTile.name} felfedezve! A Prológban a hivatalos szabályok szerint még nincs Ómen pakli, ezért Ómen helyett Eseménykártyát húzol.`);
+        drawCard('event');
+      } else {
+        logMessage(`${activePlayer.name} discovered ${newTile.name} (${newTile.symbol.toUpperCase()})! Drawing a card ends movement.`);
+        drawCard(newTile.symbol);
+      }
+
+      // In Prologue (Chapter 0): Haunt triggers upon building the 10th room under the blood moon!
+      if (chapter.id === 0 && !hauntActive && (tiles.length + 1 >= 10)) {
+        logMessage('🌕 [A VÉRHOLD ELJÖVETELE - PROLÓG KÍSÉRTÉS]: A 10. szoba felépültével a vérhold felkel a fák fölé! Kitört a Kísértés: The Blood Moon Sacrifice!');
+        setTimeout(() => {
+          startHaunt();
+        }, 1200);
+      }
     } else {
       setMoveRemaining(movesAfterDiscovery);
       logMessage(`${activePlayer.name} discovered ${newTile.name} (blank room). ${movesAfterDiscovery} move(s) remaining.`);
       setPendingTile(null);
+
+      // Blank room discovery in Prologue 10th tile check
+      if (chapter.id === 0 && !hauntActive && (tiles.length + 1 >= 10)) {
+        logMessage('🌕 [A VÉRHOLD ELJÖVETELE - PROLÓG KÍSÉRTÉS]: A 10. szoba felépültével a vérhold felkel a fák fölé! Kitört a Kísértés: The Blood Moon Sacrifice!');
+        setTimeout(() => {
+          startHaunt();
+        }, 1200);
+      }
     }
   };
 
   // Draw Card
   const drawCard = (type: 'event' | 'item' | 'omen') => {
-    soundManager.playCardFlip();
+    soundManager.playCardSwoosh();
+    // In Prologue (1666), official rule: No omen deck is present!
+    if (type === 'omen' && (chapter.id === 0 || activeOmensDeck.length === 0)) {
+      logMessage(`📜 [PROLÓGUS SZABÁLY (1666)]: Az Ómen pakli még nincs játékban! Helyette Eseménykártya kerül felhúzásra.`);
+      drawCard('event');
+      return;
+    }
+
     if (type === 'event') {
-      const deck = activeEventsDeck.length > 0 ? activeEventsDeck : EVENTS_DECK;
-      const card = deck[Math.floor(Math.random() * deck.length)];
+      const baseDeck = activeEventsDeck.length > 0 ? activeEventsDeck : EVENTS_DECK;
+      let availableCards = baseDeck.filter(c => !drawnEventCardIds.includes(c.id));
+      if (availableCards.length === 0) {
+        availableCards = baseDeck;
+        setDrawnEventCardIds([]);
+        logMessage(`🔄 [ESEMÉNYPAKLI ÚJRAKEVERVE]: Minden eseménykártya fel lett húzva, a pakli újrakeverve (${baseDeck.length} lap).`);
+      }
+      const card = availableCards[Math.floor(Math.random() * availableCards.length)];
+      setDrawnEventCardIds(prev => [...prev, card.id]);
       setPendingCard(card);
       logMessage(`Event Card Drawn: "${card.name}" (${card.chapterIntro || 'Era Event'})`);
     } else if (type === 'item') {
@@ -1039,7 +1229,19 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Resolve Event Card
   const resolveEventCard = (card: Card, rollResult: number) => {
+    // 0. Automatically apply sticker if card specifies a stickerAction
+    if (card.stickerAction && activePlayerTile) {
+      applyTileSticker(activePlayerTile.name, card.stickerAction.type);
+      logMessage(`🏷️ [ÖRÖKSÉG MATRICA]: "${card.stickerAction.label}" felragasztva erre a szobára: ${activePlayerTile.name}!`);
+    }
+
+    // 1. Non-roll / direct story / sticker events
     if (!card.rollThresholds) {
+      logMessage(`📜 [ESEMÉNY TELJESÍTVE]: "${card.name}" – ${card.effect}`);
+      if (card.effect.includes('Item Card') || card.effect.includes('Tárgy kártyát') || card.effect.includes('húzz egy Tárgy') || card.effect.includes('húzz 1 Tárgy')) {
+        drawCard('item');
+        logMessage(`🎁 Tárgy kártya megszerzése az esemény jutalmaként!`);
+      }
       setPendingCard(null);
       return;
     }
@@ -1058,7 +1260,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       statChange = card.rollThresholds.low.statChange;
     }
 
-    logMessage(`Roll: ${rollResult} -> ${outcomeText}`);
+    logMessage(`🎲 [PRÓBA EREDMÉNYE]: Dobás: ${rollResult} -> ${outcomeText}`);
 
     if (statChange) {
       Object.entries(statChange).forEach(([trait, delta]) => {
@@ -1066,14 +1268,20 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
     }
 
+    // Award item if high roll grants it
+    if (outcomeText.includes('Draw 1 Item') || outcomeText.includes('húzz 1 Tárgy') || outcomeText.includes('Tárgy kártyát')) {
+      drawCard('item');
+      logMessage(`🎁 Új Tárgy kártya felhúzva a próba sikere miatt!`);
+    }
+
     setPendingCard(null);
   };
 
   // Make Haunt Roll
   const makeHauntRoll = () => {
-    // In Prologue (Chapter 0): The first omen immediately awakens the Haunt in 1666!
+    // In Prologue (Chapter 0): Official rules state no omen roll; the Haunt awakens when the 10th room is built or triggered directly!
     if (chapter.id === 0 && !hauntActive) {
-      logMessage('★ PROLOGUE RULE (1666): Under the blood moon, the first omen awakens the Blood Moon Sacrifice Haunt!');
+      logMessage('★ PROLÓGUS SZABÁLY (1666): A vérhold felkelt a fák fölé, és kitört a Blood Moon Sacrifice Kísértés!');
       startHaunt();
       return;
     }
@@ -1538,6 +1746,72 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  // Use Secret Passage (Traverse between rooms with passageToken)
+  const useSecretPassage = (targetTileName?: string) => {
+    if (!activePlayerTile?.passageToken) {
+      logMessage('⚠️ Ez a szoba nem rendelkezik Titkos Átjáróval!');
+      return;
+    }
+
+    const passageRooms = tiles.filter(t => t.passageToken && t.id !== activePlayerTile.id);
+    if (passageRooms.length === 0) {
+      logMessage('⚠️ Nincs másik felfedezett szoba Titkos Átjáróval a kastélyban! Keress vagy ragassz fel egy másikat!');
+      return;
+    }
+
+    const destination = targetTileName 
+      ? passageRooms.find(t => t.name === targetTileName) || passageRooms[0]
+      : passageRooms[0];
+
+    soundManager.playStep();
+    setPlayerPositions(prev => ({
+      ...prev,
+      [activePlayer.id]: { x: destination.x, y: destination.y, floor: destination.floor },
+    }));
+    setCurrentFloor(destination.floor);
+    setMoveRemaining(prev => Math.max(0, prev - 1));
+    logMessage(`🚪 [TITKOS ÁTJÁRÓ]: ${activePlayer.name} átosont a rejtett csapóajtón: ${activePlayerTile.name} ➔ ${destination.name} (${destination.floor.toUpperCase()})!`);
+  };
+
+  // Commune with Ancestral Ghost (tile has ghostToken)
+  const communeWithGhost = () => {
+    if (!activePlayerTile?.ghostToken) return;
+    soundManager.playHauntAwaken();
+    const roll = rollBetrayalDice(activePlayer.traits.sanity.values[activePlayer.traits.sanity.currentIndex]);
+    setDiceRollResult(roll);
+    setShowDiceModal(true);
+    if (roll.total >= 3) {
+      updateTrait(activePlayer.id, 'knowledge', 1);
+      soundManager.playVictory();
+      logMessage(`👻 [SZELLEMIDÉZÉS]: Dobás: ${roll.total} (Sikeres!). Az ősök szelleme feltárta előtted a kastély titkait (+1 Tudás / Knowledge)!`);
+    } else {
+      updateTrait(activePlayer.id, 'sanity', -1);
+      soundManager.playThunder();
+      logMessage(`👻 [SZELLEMIDÉZÉS]: Dobás: ${roll.total} (Sikertelen). A kísértet hideg sikolya megfagyasztotta a véredet (-1 Elme / Sanity)!`);
+    }
+  };
+
+  // Rest at Fortified Plank Barricade (tile has plankToken)
+  const restAtPlankBarricade = () => {
+    if (!activePlayerTile?.plankToken) return;
+    soundManager.playVictory();
+    updateTrait(activePlayer.id, 'might', 1);
+    logMessage(`🪵 [DESZKÁZOTT MENEDÉK]: ${activePlayer.name} megpihent a megerősített gerendák védelmében (+1 Erő / Might)!`);
+  };
+
+  // Commune with Blood Sigil (tile has bloodSigilToken)
+  const communeWithBloodSigil = () => {
+    if (!activePlayerTile?.bloodSigilToken) return;
+    soundManager.playThunder();
+    if (activePlayer.isTraitor) {
+      performBloodSacrifice();
+    } else {
+      updateTrait(activePlayer.id, 'might', 1);
+      updateTrait(activePlayer.id, 'sanity', -1);
+      logMessage(`🩸 [VÉR PECSÉT ALKU]: ${activePlayer.name} megérintette a sötét rúnát: +1 Erő a lelki béke árán (-1 Elme)!`);
+    }
+  };
+
   // Heirloom an Item to a Family (Strict Betrayal Legacy Rule: Max 1 Heirloom per Family per Chapter)
   const heirloomItem = (cardId: string, familyId: FamilyId) => {
     const fam = campaign.families[familyId];
@@ -1697,7 +1971,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (chapter.id === 0) {
       conclusionEntryNumber = winner === 'survivors' ? 12 : 13;
     } else if (chapter.id === 1) {
-      conclusionEntryNumber = 22;
+      conclusionEntryNumber = winner === 'survivors' ? 22 : 23;
     } else if (chapter.id === 12) {
       conclusionEntryNumber = 100;
     }
@@ -1775,8 +2049,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   // Automated AI Player Turn Controller
+  const aiStuckRef = useRef<{ id: string; moves: number; attempts: number }>({ id: '', moves: -1, attempts: 0 });
+
   useEffect(() => {
-    if (!activePlayer?.isAI || isAIPaused) return;
+    if (!activePlayer?.isAI || isAIPaused) {
+      aiStuckRef.current = { id: '', moves: -1, attempts: 0 };
+      return;
+    }
 
     // Timing multipliers based on AI speed
     const speedMult = aiSpeed === 'fast' ? 0.45 : aiSpeed === 'slow' ? 1.6 : 1.0;
@@ -1840,6 +2119,28 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     // 5. Normal movement / action turn:
+    if (moveRemaining <= 0) {
+      const endTimer = setTimeout(() => {
+        logMessage(`🤖 [${activePlayer.name} Bot]: Lépéspontok elfogytak, kör átadása.`);
+        endTurn();
+      }, Math.round(450 * speedMult));
+      return () => clearTimeout(endTimer);
+    }
+
+    if (aiStuckRef.current.id === activePlayer.id && aiStuckRef.current.moves === moveRemaining) {
+      aiStuckRef.current.attempts += 1;
+      if (aiStuckRef.current.attempts >= 3) {
+        logMessage(`🤖 [${activePlayer.name} Bot]: Nincs további érvényes mozgás vagy akadályba ütközött, kör befejezése.`);
+        aiStuckRef.current = { id: '', moves: -1, attempts: 0 };
+        const endTimer = setTimeout(() => {
+          endTurn();
+        }, Math.round(400 * speedMult));
+        return () => clearTimeout(endTimer);
+      }
+    } else {
+      aiStuckRef.current = { id: activePlayer.id, moves: moveRemaining, attempts: 1 };
+    }
+
     const actionTimer = setTimeout(() => {
       const currentPos = playerPositions[activePlayer.id] || { x: 0, y: 0, floor: currentFloor };
       const currentTile = tiles.find(
@@ -1927,11 +2228,38 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Reset Campaign
   const resetCampaign = () => {
-    if (window.confirm('Are you sure you want to reset all campaign progress? This will clear all legacy records.')) {
-      setCampaign(DEFAULT_CAMPAIGN_STATE);
-      localStorage.removeItem(STORAGE_KEY);
-      startChapter(0, ['green', 'red', 'blue']);
+    const fresh = getFreshCampaignState();
+    setCampaign(fresh);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+    } catch (e) {
+      console.error('Failed to reset storage:', e);
     }
+    soundManager.playThunder();
+    startChapter(0, ['green', 'red', 'yellow'], [false, true, true], undefined, true);
+    logMessage('🧹 [KAMPÁNY NULLÁZVA]: Minden szoba matrica, kártyajelölés és korábbi esemény törölve! A kastély tiszta állapotból indul.');
+  };
+
+  // Reset Manor and Cards to Base state
+  const resetManorAndCards = (targetChapterId?: number) => {
+    const chId = targetChapterId !== undefined ? targetChapterId : chapter.id;
+    const fresh = getFreshCampaignState();
+    fresh.currentChapterId = chId;
+    setCampaign(fresh);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+    } catch (e) {
+      console.error('Failed to reset storage:', e);
+    }
+    soundManager.playThunder();
+    startChapter(
+      chId,
+      players.map(p => p.familyId),
+      players.map(p => !!p.isAI),
+      undefined,
+      true
+    );
+    logMessage('🧹 [ALAPHELYZET]: A kastély szobái, matricái és az eseménykártyák visszaálltak az eredeti alapállapotba!');
   };
 
   // Export Campaign Save
@@ -2031,6 +2359,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setShowDeckInspector,
         showStickerModal,
         setShowStickerModal,
+        showNewGameModal,
+        setShowNewGameModal,
+        resetManorAndCards,
         applyTileSticker,
         showSetupWizard,
         setShowSetupWizard,
@@ -2078,6 +2409,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         performBloodSacrifice,
         triggerCombatModal,
         executeRoomSpecialAction,
+        useSecretPassage,
+        communeWithGhost,
+        restAtPlankBarricade,
+        communeWithBloodSigil,
         logMessage,
         concludeChapter,
         resetCampaign,

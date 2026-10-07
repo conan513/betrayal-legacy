@@ -17,7 +17,7 @@ export const CreditsModal: React.FC = () => {
   if (!showCreditsModal) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fade-in select-none">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fade-in select-none">
       <div className="relative w-full max-w-xl bg-[#14100d] border border-[#4a3a2d] rounded-2xl shadow-2xl overflow-hidden flex flex-col text-[#e8ded1]">
         
         {/* Header */}
