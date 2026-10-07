@@ -70,6 +70,12 @@ export interface Card {
     description: string;
   };
   bleakJournalEntry?: number;
+  stickerAction?: {
+    type: 'fog' | 'ghost' | 'passage' | 'plank' | 'blood_sigil' | 'family_crest';
+    target: 'current_room';
+    label: string;
+    description: string;
+  };
 }
 
 export interface RoomTile {
@@ -95,6 +101,7 @@ export interface RoomTile {
   plankToken?: boolean;
   passageToken?: boolean;
   bloodSigilToken?: boolean;
+  fogToken?: boolean;
 }
 
 export interface Monster {
@@ -232,7 +239,7 @@ export interface CampaignState {
   completedChapters: number[];
   families: Record<FamilyId, FamilyProgress>;
   history: CampaignHistoryEntry[];
-  tilesState: Record<string, { ghostToken?: boolean; plankToken?: boolean; runeToken?: string; passageToken?: boolean; bloodSigilToken?: boolean; crestToken?: FamilyId }>;
+  tilesState: Record<string, { ghostToken?: boolean; plankToken?: boolean; runeToken?: string; passageToken?: boolean; bloodSigilToken?: boolean; crestToken?: FamilyId; fogToken?: boolean }>;
   unlockedPurgatoryCards: number[];
   retiredCards?: string[];
   retiredTiles?: string[];

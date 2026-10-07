@@ -20,6 +20,8 @@ import {
   Edit3,
   Heart,
   Skull,
+  Layers,
+  Trash2,
 } from 'lucide-react';
 
 interface NewGameModalProps {
@@ -31,6 +33,7 @@ export const NewGameModal: React.FC<NewGameModalProps> = ({ isOpen, onClose }) =
   const { startChapter, campaign } = useGame();
 
   const [selectedChapterId, setSelectedChapterId] = useState<number>(0);
+  const [resetToCleanState, setResetToCleanState] = useState<boolean>(true);
   const [playerCount, setPlayerCount] = useState<3 | 4 | 5>(3);
   const [selectedFamilies, setSelectedFamilies] = useState<FamilyId[]>([
     'green',
@@ -93,7 +96,8 @@ export const NewGameModal: React.FC<NewGameModalProps> = ({ isOpen, onClose }) =
       selectedChapterId,
       selectedFamilies,
       aiFlags.slice(0, playerCount),
-      customNames as Record<FamilyId, string>
+      customNames as Record<FamilyId, string>,
+      resetToCleanState
     );
     onClose();
   };
@@ -148,6 +152,7 @@ export const NewGameModal: React.FC<NewGameModalProps> = ({ isOpen, onClose }) =
                     key={ch.id}
                     onClick={() => {
                       setSelectedChapterId(ch.id);
+                      if (ch.id === 0) setResetToCleanState(true);
                       soundManager.playCardFlip();
                     }}
                     className={`p-2.5 rounded-xl border text-left transition-all ${
@@ -170,6 +175,73 @@ export const NewGameModal: React.FC<NewGameModalProps> = ({ isOpen, onClose }) =
             <p className="text-[11px] text-[#8c7864] italic">
               {targetChapter.subtitle || targetChapter.storyIntro}
             </p>
+          </div>
+
+          {/* Lapok & Kastély Kezdőállapota */}
+          <div className="space-y-2 p-3.5 bg-[#17110c] border border-[#3d2b1f] rounded-xl">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-gothic font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
+                <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
+                <span>Lapok & Kastély Állapota Új Játéknál</span>
+              </label>
+              <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
+                resetToCleanState
+                  ? 'bg-emerald-950/90 text-emerald-300 border-emerald-700'
+                  : 'bg-amber-950/90 text-amber-300 border-amber-700'
+              }`}>
+                {resetToCleanState ? '🧹 TISZTA ALAPHELYZET' : '📜 KAMPÁNY MATRICÁK MEGTARTVA'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setResetToCleanState(true);
+                  soundManager.playCardFlip();
+                }}
+                className={`p-3 rounded-xl border text-left transition-all ${
+                  resetToCleanState
+                    ? 'bg-amber-950/90 border-amber-500 text-amber-100 shadow-md ring-1 ring-amber-500'
+                    : 'bg-[#120d09] border-[#382b20] text-[#8c7864] hover:text-white hover:border-[#523d2d]'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-xs font-gothic font-bold text-amber-300">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Tiszta Új Játék (Alapra állítás)</span>
+                  </div>
+                  {resetToCleanState && <Check className="w-3.5 h-3.5 text-amber-400" />}
+                </div>
+                <p className="text-[11px] text-[#a89782] mt-1.5 leading-relaxed">
+                  A szobák és kártyalapok alaphelyzetbe állnak. Minden korábbi játék matricája (Köd, Szellem, Titkos Átjáró, Barikád, Vérpecsét) és kártyajelölése törlődik.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setResetToCleanState(false);
+                  soundManager.playCardFlip();
+                }}
+                className={`p-3 rounded-xl border text-left transition-all ${
+                  !resetToCleanState
+                    ? 'bg-amber-950/90 border-amber-500 text-amber-100 shadow-md ring-1 ring-amber-500'
+                    : 'bg-[#120d09] border-[#382b20] text-[#8c7864] hover:text-white hover:border-[#523d2d]'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-xs font-gothic font-bold text-amber-300">
+                    <Layers className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Korábbi Matricák Megtartása</span>
+                  </div>
+                  {!resetToCleanState && <Check className="w-3.5 h-3.5 text-amber-400" />}
+                </div>
+                <p className="text-[11px] text-[#a89782] mt-1.5 leading-relaxed">
+                  A korábbi játékok során felragasztott matricák és ereklyék érvényben maradnak a kastélyban a kiválasztott fejezethez.
+                </p>
+              </button>
+            </div>
           </div>
 
           {/* 2. Játékosszám */}

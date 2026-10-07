@@ -17,6 +17,7 @@ import {
   Sliders,
   Save,
   Menu,
+  Sparkles,
 } from 'lucide-react';
 import { soundManager } from '../utils/audio';
 
@@ -29,6 +30,7 @@ export const Header: React.FC = () => {
     moveRemaining,
     omenCount,
     hauntActive,
+    tiles,
     setShowDiceModal,
     setShowBleakJournal,
     setShowHauntModal,
@@ -38,6 +40,7 @@ export const Header: React.FC = () => {
     setShowStickerModal,
     setShowSetupWizard,
     setShowMainMenu,
+    setShowNewGameModal,
     setShowSettingsModal,
     setShowSaveLoadModal,
     endTurn,
@@ -69,11 +72,21 @@ export const Header: React.FC = () => {
           {/* Main Menu Button */}
           <button
             onClick={() => setShowMainMenu(true)}
-            className="p-1.5 rounded-xl bg-[#1f1610] hover:bg-[#2b2017] border border-[#4a392b] text-amber-300 hover:text-amber-100 shadow transition-all flex items-center gap-1.5 text-xs font-gothic font-bold"
+            className="p-1.5 rounded-xl bg-[#1f1610] hover:bg-[#2b2017] border border-[#4a392b] text-amber-300 hover:text-amber-100 shadow transition-all flex items-center gap-1.5 text-xs font-gothic font-bold cursor-pointer"
             title="PC Főmenü Megnyitása (ESC)"
           >
             <Menu className="w-4 h-4" />
             <span className="hidden sm:inline">Menü</span>
+          </button>
+
+          {/* New Game Button */}
+          <button
+            onClick={() => setShowNewGameModal(true)}
+            className="p-1.5 rounded-xl bg-amber-950/70 hover:bg-amber-900 border border-amber-600/70 text-amber-300 hover:text-amber-100 shadow transition-all flex items-center gap-1.5 text-xs font-gothic font-bold cursor-pointer"
+            title="Új Játék indítása vagy lapok/kastély alaphelyzetbe állítása"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+            <span className="hidden sm:inline">Új Játék</span>
           </button>
 
           <div className="flex items-center gap-2">
@@ -93,20 +106,36 @@ export const Header: React.FC = () => {
             </div>
           </div>
 
-          {/* Omen Roll Badge */}
+          {/* Omen Roll Badge / Prologue Discovery Badge */}
           <button
             onClick={makeHauntRoll}
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono font-bold transition-all ${
               hauntActive
                 ? 'bg-red-950/90 border-red-700 text-red-200 animate-pulse'
-                : omenCount > 0
-                  ? 'bg-[#291c13] border-amber-800 text-amber-300 hover:bg-[#38261a]'
-                  : 'bg-[#1b1511] border-[#382b20] text-[#8c7864]'
+                : chapter.id === 0
+                  ? 'bg-amber-950/60 border-amber-800 text-amber-300 hover:bg-amber-900/60'
+                  : omenCount > 0
+                    ? 'bg-[#291c13] border-amber-800 text-amber-300 hover:bg-[#38261a]'
+                    : 'bg-[#1b1511] border-[#382b20] text-[#8c7864]'
             }`}
-            title="Kattints a Kísértés próbához (Haunt Roll)!"
+            title={
+              chapter.id === 0
+                ? hauntActive
+                  ? 'A Vérhold Kísértés aktív!'
+                  : 'Prológus (1666): Nincs Ómen pakli! A Kísértés a 10. szoba felépítésekor vagy a Krónikával tör ki.'
+                : 'Kattints a Kísértés próbához (Haunt Roll)!'
+            }
           >
             <Skull className={`w-3.5 h-3.5 ${hauntActive ? 'text-red-400' : 'text-amber-500'}`} />
-            <span>Ómen: {omenCount}</span>
+            {chapter.id === 0 ? (
+              hauntActive ? (
+                <span>Vérhold Kísértés!</span>
+              ) : (
+                <span>Szobák: {tiles.length}/10</span>
+              )
+            ) : (
+              <span>Ómen: {omenCount}</span>
+            )}
             {hauntActive && (
               <span className="text-[9px] bg-red-700 text-white px-1 rounded uppercase">Kísértés!</span>
             )}
@@ -203,11 +232,15 @@ export const Header: React.FC = () => {
             )}
 
             <button
-              onClick={() => setShowDeckInspector(true)}
-              className="p-1.5 rounded-lg bg-[#19130f] hover:bg-[#261d16] border border-[#382b20] text-[#c4b39b] hover:text-amber-300 transition-colors"
-              title="Kártyapaklik & Purgatórium"
+              onClick={() => {
+                setShowDeckInspector(true);
+                soundManager.playCardFlip();
+              }}
+              className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#241a13] to-[#1c140f] hover:from-[#33241b] hover:to-[#261b14] border border-[#4a392b] hover:border-amber-500 text-amber-200 hover:text-amber-100 flex items-center gap-1.5 text-xs font-gothic font-bold transition-all shadow-sm cursor-pointer"
+              title="Kártyapaklik, Szobák & Kikerült Lapok Megtekintése (Deck Viewer)"
             >
-              <Boxes className="w-4 h-4" />
+              <Boxes className="w-3.5 h-3.5 text-amber-400" />
+              <span className="hidden sm:inline">Paklik & Szobák</span>
             </button>
 
             <button

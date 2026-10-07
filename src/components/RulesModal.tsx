@@ -22,7 +22,7 @@ export const RulesModal: React.FC = () => {
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md p-4 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 backdrop-blur-md p-4 animate-in fade-in duration-200">
       <div className="bg-zinc-900 border-2 border-zinc-700 rounded-2xl max-w-3xl w-full p-6 shadow-2xl text-zinc-100 flex flex-col relative max-h-[90vh] overflow-hidden">
         
         {/* Close Button */}

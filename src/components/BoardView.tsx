@@ -18,6 +18,9 @@ import {
   VideoOff,
   Tag,
   Flame,
+  Layers,
+  Shield,
+  Skull,
 } from 'lucide-react';
 
 export const BoardView: React.FC = () => {
@@ -32,9 +35,14 @@ export const BoardView: React.FC = () => {
     moveToTile,
     useFloorTransition,
     exploreDoor,
+    drawCard,
     setSelectedCharacterForSheet,
     setShowStickerModal,
     executeRoomSpecialAction,
+    useSecretPassage,
+    communeWithGhost,
+    restAtPlankBarricade,
+    communeWithBloodSigil,
     playerPositions,
     activePlayerPosition,
     activePlayerTile,
@@ -42,6 +50,10 @@ export const BoardView: React.FC = () => {
     triggerCombatModal,
     isCameraFollowing,
     setIsCameraFollowing,
+    omenCount,
+    endTurn,
+    pendingCard,
+    pendingTile,
   } = useGame();
 
   const [zoom, setZoom] = useState(1);
@@ -203,6 +215,44 @@ export const BoardView: React.FC = () => {
         </button>
       </div>
 
+      {/* Interactive Card Decks Widget (Top Left) */}
+      <div className="absolute top-4 left-4 z-20 flex items-center gap-2 bg-[#141210]/90 border border-zinc-700/80 p-2 rounded-2xl shadow-2xl backdrop-blur-md">
+        <div className="flex items-center gap-1.5 px-2 text-[10px] font-mono uppercase text-zinc-400 font-bold border-r border-zinc-800 hidden sm:flex">
+          <Layers className="w-3.5 h-3.5 text-amber-500" />
+          <span>Paklik:</span>
+        </div>
+
+        {/* Event Deck */}
+        <button
+          onClick={() => drawCard('event')}
+          className="interactive-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-purple-950/60 hover:bg-purple-900/80 border border-purple-700/70 text-purple-200 hover:text-purple-100 text-xs font-gothic transition-all shadow-md group hover:scale-105 active:scale-95"
+          title="Húzz egy Eseménykártyát (Event Card)! A lap arccal lefelé érkezik a titokzatosság kedvéért."
+        >
+          <Sparkles className="w-3.5 h-3.5 text-purple-400 group-hover:animate-spin" />
+          <span className="font-bold">Esemény</span>
+        </button>
+
+        {/* Item Deck */}
+        <button
+          onClick={() => drawCard('item')}
+          className="interactive-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-950/60 hover:bg-amber-900/80 border border-amber-600/70 text-amber-200 hover:text-amber-100 text-xs font-gothic transition-all shadow-md group hover:scale-105 active:scale-95"
+          title="Húzz egy Tárgykártyát (Item Card)! Találj fegyvert vagy családi ereklyét a kastélyban."
+        >
+          <Shield className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform" />
+          <span className="font-bold">Tárgy</span>
+        </button>
+
+        {/* Omen Deck */}
+        <button
+          onClick={() => drawCard('omen')}
+          className="interactive-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-red-950/70 hover:bg-red-900/90 border border-red-600/80 text-red-200 hover:text-red-100 text-xs font-gothic transition-all shadow-md group hover:scale-105 active:scale-95"
+          title="Húzz egy Ómenkártyát (Omen Card)! Figyelem: azonnali Kísértetpróba (Haunt Roll) dobást von maga után!"
+        >
+          <Skull className="w-3.5 h-3.5 text-red-500 animate-pulse" />
+          <span className="font-bold">Ómen ({omenCount})</span>
+        </button>
+      </div>
+
       {/* Floor & Discovery Watermark Banner */}
       <div className="absolute bottom-4 left-4 z-10 pointer-events-none flex items-center gap-3 bg-zinc-900/80 border border-zinc-800 px-3 py-1.5 rounded-lg backdrop-blur-sm">
         <span className="text-zinc-300 font-gothic text-xs tracking-wider uppercase flex items-center gap-1.5 font-bold">
@@ -360,6 +410,18 @@ export const BoardView: React.FC = () => {
                   </div>
                 )}
 
+                {/* Fog Token Overlay */}
+                {tile.fogToken && (
+                  <div 
+                    className="absolute inset-0 bg-zinc-400/15 pointer-events-none z-10 flex items-center justify-center backdrop-blur-[0.5px]"
+                    title="Sűrű kénes köd lepi el a szobát"
+                  >
+                    <span className="text-[9px] font-mono font-bold text-zinc-300 bg-black/75 px-1.5 py-0.5 rounded border border-zinc-600 shadow">
+                      🌫️ Köd
+                    </span>
+                  </div>
+                )}
+
                 {/* Doorway Thresholds (World Directions: North=Top, South=Bottom, East=Right, West=Left) */}
                 <div className="absolute inset-0 pointer-events-none z-10">
                   {tile.doors.north && (
@@ -478,6 +540,59 @@ export const BoardView: React.FC = () => {
                     title={tile.specialRule}
                   >
                     <span>⚡ {tile.name === 'Hearth' ? 'Melegedés (+1 Erő)' : tile.name === 'Library' ? 'Kutatás (Tudás próba)' : tile.name === 'Graveyard' ? 'Sírásás (Elme próba)' : tile.name === 'Vault' ? 'Zár feltörése' : tile.name === 'Gallery' ? 'Leugrás a Bálterembe' : tile.name === 'Mystic Elevator' ? 'Lift Aktiválása' : 'Szoba Akció'}</span>
+                  </button>
+                )}
+
+                {/* Legacy Room Sticker Actions */}
+                {isCurrentPlayerHere && tile.passageToken && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      useSecretPassage();
+                    }}
+                    className="interactive-btn absolute bottom-9 inset-x-2 py-1 px-1.5 rounded bg-yellow-950/95 hover:bg-yellow-900 border border-yellow-500 text-yellow-200 text-[10px] font-gothic font-bold shadow-2xl flex items-center justify-center gap-1 z-30 transition-transform active:scale-95 animate-bounce"
+                    title="Átlépés a kastély egy másik Titkos Átjárós szobájába!"
+                  >
+                    <span>🚪 Titkos Átjáró (1 Mozgás)</span>
+                  </button>
+                )}
+
+                {isCurrentPlayerHere && tile.ghostToken && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      communeWithGhost();
+                    }}
+                    className="interactive-btn absolute bottom-16 inset-x-2 py-1 px-1.5 rounded bg-cyan-950/95 hover:bg-cyan-900 border border-cyan-400 text-cyan-200 text-[10px] font-gothic font-bold shadow-2xl flex items-center justify-center gap-1 z-30 transition-transform active:scale-95"
+                    title="Beszélj az ősök szellemével (Elme próba)!"
+                  >
+                    <span>👻 Szellemidézés (Elme Próba)</span>
+                  </button>
+                )}
+
+                {isCurrentPlayerHere && tile.plankToken && !tile.specialRule && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      restAtPlankBarricade();
+                    }}
+                    className="interactive-btn absolute bottom-2 inset-x-2 py-1 px-1.5 rounded bg-amber-900/95 hover:bg-amber-800 border border-amber-500 text-amber-200 text-[10px] font-gothic font-bold shadow-2xl flex items-center justify-center gap-1 z-30 transition-transform active:scale-95"
+                    title="Pihenj meg a megerősített fa deszkák mögött!"
+                  >
+                    <span>🪵 Menedék a Barikádnál (+1 Erő)</span>
+                  </button>
+                )}
+
+                {isCurrentPlayerHere && tile.bloodSigilToken && !tile.specialRule && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      communeWithBloodSigil();
+                    }}
+                    className="interactive-btn absolute bottom-2 inset-x-2 py-1 px-1.5 rounded bg-red-950/95 hover:bg-red-900 border border-red-500 text-red-200 text-[10px] font-gothic font-bold shadow-2xl flex items-center justify-center gap-1 z-30 transition-transform active:scale-95 animate-pulse"
+                    title="Érintsd meg a sötét vér rúnát!"
+                  >
+                    <span>🩸 Vér Pecsét (+1 Erő / -1 Elme)</span>
                   </button>
                 )}
 
@@ -601,6 +716,27 @@ export const BoardView: React.FC = () => {
           })}
         </div>
       </div>
+
+      {/* Prominent Floating "Kör Vége" Notice when Moves are Depleted */}
+      {moveRemaining === 0 && !activePlayer.isAI && !pendingCard && !pendingTile && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 bg-zinc-950/95 border-2 border-amber-500 rounded-2xl px-5 py-3 shadow-2xl backdrop-blur-md flex items-center gap-4 animate-in fade-in slide-in-from-bottom-3 duration-300">
+          <div className="text-left">
+            <span className="text-xs text-amber-300 font-gothic font-bold block flex items-center gap-1.5">
+              <span>⏱️</span> Elfogyott a lépéspontod ebben a körben!
+            </span>
+            <span className="text-[11px] text-zinc-300 block">
+              Kattints a Kör Befejezésére a következő játékos körének indításához:
+            </span>
+          </div>
+          <button
+            onClick={endTurn}
+            className="px-4 py-2 bg-gradient-to-r from-amber-700 to-amber-600 hover:from-amber-600 hover:to-amber-500 active:scale-95 text-amber-100 font-gothic font-bold text-xs rounded-xl border border-amber-400 shadow-xl flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-transform"
+          >
+            <span>Kör Befejezése</span>
+            <span>➔</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 };

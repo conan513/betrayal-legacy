@@ -17,6 +17,7 @@ import { StoryGuideHUD } from './components/StoryGuideHUD';
 import { CombatModal } from './components/CombatModal';
 import { StickerSheetModal } from './components/StickerSheetModal';
 import { MainMenuModal } from './components/MainMenuModal';
+import { NewGameModal } from './components/NewGameModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SaveLoadModal } from './components/SaveLoadModal';
 import { CreditsModal } from './components/CreditsModal';
@@ -58,6 +59,8 @@ const GameInterface: React.FC = () => {
     epilogueData,
     setEpilogueData,
     startChapter,
+    showNewGameModal,
+    setShowNewGameModal,
   } = useGame();
 
   const [logExpanded, setLogExpanded] = useState(false);
@@ -311,6 +314,7 @@ const GameInterface: React.FC = () => {
       </div>
 
       {/* Interactive Modals */}
+      <MainMenuModal />
       <TilePlacementModal />
       <CardModal />
       <DiceRollerModal />
@@ -323,7 +327,10 @@ const GameInterface: React.FC = () => {
       <StorySetupWizardModal />
       <CombatModal />
       <StickerSheetModal />
-      <MainMenuModal />
+      <NewGameModal
+        isOpen={showNewGameModal}
+        onClose={() => setShowNewGameModal(false)}
+      />
       <SettingsModal />
       <SaveLoadModal />
       <CreditsModal />

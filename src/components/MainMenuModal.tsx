@@ -17,7 +17,6 @@ import {
   Boxes,
 } from 'lucide-react';
 import { CHAPTERS_DATA } from '../data/chaptersData';
-import { NewGameModal } from './NewGameModal';
 
 export const MainMenuModal: React.FC = () => {
   const {
@@ -31,10 +30,13 @@ export const MainMenuModal: React.FC = () => {
     setShowSaveLoadModal,
     setShowCreditsModal,
     setShowRulesModal,
+    setShowDeckInspector,
     startChapter,
+    resetCampaign,
+    resetManorAndCards,
+    showNewGameModal,
+    setShowNewGameModal,
   } = useGame();
-
-  const [showNewGameModal, setShowNewGameModal] = React.useState(false);
 
   // Background atmospheric sound when main menu is open
   useEffect(() => {
@@ -48,6 +50,12 @@ export const MainMenuModal: React.FC = () => {
   const currentChTitle = chapter?.title || 'Prologue: 1666';
   const hasStarted = campaign.completedChapters.length > 0 || campaign.history.length > 0;
 
+  const activeStickersCount = Object.keys(campaign.tilesState || {}).filter(k => {
+    const t = campaign.tilesState[k];
+    return t && (t.ghostToken || t.plankToken || t.passageToken || t.bloodSigilToken || t.crestToken || t.fogToken);
+  }).length;
+  const retiredCardsCount = (campaign.retiredCards || []).length;
+
   const handleContinue = () => {
     soundManager.playStep();
     setShowMainMenu(false);
@@ -56,6 +64,12 @@ export const MainMenuModal: React.FC = () => {
   const handleNewCampaign = () => {
     soundManager.playVictory();
     setShowNewGameModal(true);
+  };
+
+  const handleInstantCleanGame = () => {
+    soundManager.playThunder();
+    resetCampaign();
+    setShowMainMenu(false);
   };
 
   return (
@@ -109,6 +123,33 @@ export const MainMenuModal: React.FC = () => {
               <span>Befejezett fejezetek:</span>
               <span className="font-bold text-emerald-400">{campaign.completedChapters.length} / 13</span>
             </div>
+
+            {/* Sticker / Cards status from previous games */}
+            {(activeStickersCount > 0 || retiredCardsCount > 0) && (
+              <div className="pt-2 border-t border-[#2d221a] space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] font-mono text-amber-400">
+                  <span>Aktív korábbi matricák:</span>
+                  <span className="font-bold">{activeStickersCount} szobán</span>
+                </div>
+                {retiredCardsCount > 0 && (
+                  <div className="flex items-center justify-between text-[10px] font-mono text-amber-400">
+                    <span>Módosított kártyalapok:</span>
+                    <span className="font-bold">{retiredCardsCount} db</span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetManorAndCards(chapter.id);
+                  }}
+                  className="w-full mt-1 py-1 px-2 rounded-lg bg-red-950/80 hover:bg-red-900 border border-red-700 text-red-200 text-[10px] font-mono font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  title="Minden matrica és kártyajelölés törlése a jelenlegi fejezetben"
+                >
+                  <RotateCcw className="w-3 h-3 text-red-300" />
+                  <span>Kastély & Lapok Alapra Állítása</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Close Menu button if playing */}
@@ -151,7 +192,7 @@ export const MainMenuModal: React.FC = () => {
               </span>
             </button>
 
-            {/* 2. New Campaign */}
+            {/* 2. New Campaign with Wizard */}
             <button
               onClick={handleNewCampaign}
               className="w-full group p-3.5 rounded-2xl bg-[#1b140f] hover:bg-[#261c15] border border-[#382b20] hover:border-amber-700 transition-all flex items-center justify-between active:scale-[0.98]"
@@ -162,10 +203,30 @@ export const MainMenuModal: React.FC = () => {
                 </div>
                 <div className="text-left">
                   <h4 className="font-gothic text-sm font-bold text-[#f2e6d9] group-hover:text-amber-300 leading-tight">
-                    Új Játék / Telepes Indítás
+                    Új Játék Beállítása (Fejezet & Családok)
                   </h4>
                   <span className="text-[10px] text-[#8c7864] font-mono">
-                    Prológus 1666 bevezető & Családválasztó varázsló
+                    Tiszta kezdés vagy kampány folytatása választással
+                  </span>
+                </div>
+              </div>
+            </button>
+
+            {/* 2b. Instant Clean New Game */}
+            <button
+              onClick={handleInstantCleanGame}
+              className="w-full group p-3.5 rounded-2xl bg-gradient-to-r from-red-950/70 via-[#261611] to-[#1a110d] hover:from-red-900/80 hover:to-[#2e1a12] border border-red-900/80 hover:border-red-600 transition-all flex items-center justify-between active:scale-[0.98]"
+            >
+              <div className="flex items-center gap-3.5">
+                <div className="w-9 h-9 rounded-xl bg-red-950/90 border border-red-800 flex items-center justify-center text-red-300 group-hover:scale-110 transition-transform">
+                  <RotateCcw className="w-4 h-4 text-red-400" />
+                </div>
+                <div className="text-left">
+                  <h4 className="font-gothic text-sm font-bold text-red-100 group-hover:text-red-200 leading-tight">
+                    Azonnali Tiszta Új Játék (1666 Telepes)
+                  </h4>
+                  <span className="text-[10px] text-red-300/80 font-mono">
+                    🧹 Minden korábbi matrica és kártyamódosítás azonnali nullázása
                   </span>
                 </div>
               </div>
@@ -195,13 +256,50 @@ export const MainMenuModal: React.FC = () => {
               </div>
             </button>
 
+            {/* 3b. Deck & Tile Inspector */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                soundManager.playCardFlip();
+                setShowDeckInspector(true);
+              }}
+              className="w-full group p-3.5 rounded-2xl bg-[#1b140f] hover:bg-[#261c15] border border-[#382b20] hover:border-amber-500 transition-all flex items-center justify-between active:scale-[0.98] cursor-pointer shadow-sm hover:shadow-amber-950/40"
+            >
+              <div className="flex items-center gap-3.5">
+                <div className="w-9 h-9 rounded-xl bg-[#241a13] flex items-center justify-center text-amber-400 group-hover:scale-110 transition-transform border border-amber-900/40">
+                  <Boxes className="w-4 h-4 text-amber-400" />
+                </div>
+                <div className="text-left">
+                  <div className="flex items-center gap-2">
+                    <h4 className="font-gothic text-sm font-bold text-[#f2e6d9] group-hover:text-amber-300 leading-tight">
+                      Paklik, Szobák & Kikerült Lapok (Deck Viewer)
+                    </h4>
+                    <span className="px-1.5 py-0.2 rounded bg-amber-950/80 border border-amber-700/80 text-[9px] font-mono font-bold text-amber-300">
+                      RÉSZLETES
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-[#8c7864] font-mono block mt-0.5">
+                    🎴 Aktuális pakli lapjai, kikerült kártyák, lerakott & lezárt szobák
+                  </span>
+                </div>
+              </div>
+              <span className="text-xs font-mono text-amber-400 opacity-0 group-hover:opacity-100 transition-opacity pr-2">
+                MEGNYITÁS →
+              </span>
+            </button>
+
             {/* 3. Save / Load Game */}
             <button
-              onClick={() => {
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
                 soundManager.playStep();
                 setShowSaveLoadModal(true);
               }}
-              className="w-full group p-3.5 rounded-2xl bg-[#1b140f] hover:bg-[#261c15] border border-[#382b20] hover:border-amber-700 transition-all flex items-center justify-between active:scale-[0.98]"
+              className="w-full group p-3.5 rounded-2xl bg-[#1b140f] hover:bg-[#261c15] border border-[#382b20] hover:border-amber-700 transition-all flex items-center justify-between active:scale-[0.98] cursor-pointer"
             >
               <div className="flex items-center gap-3.5">
                 <div className="w-9 h-9 rounded-xl bg-[#241a13] flex items-center justify-center text-amber-400 group-hover:scale-110 transition-transform">
@@ -220,11 +318,14 @@ export const MainMenuModal: React.FC = () => {
 
             {/* 4. Settings */}
             <button
-              onClick={() => {
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
                 soundManager.playStep();
                 setShowSettingsModal(true);
               }}
-              className="w-full group p-3.5 rounded-2xl bg-[#1b140f] hover:bg-[#261c15] border border-[#382b20] hover:border-amber-700 transition-all flex items-center justify-between active:scale-[0.98]"
+              className="w-full group p-3.5 rounded-2xl bg-[#1b140f] hover:bg-[#261c15] border border-[#382b20] hover:border-amber-700 transition-all flex items-center justify-between active:scale-[0.98] cursor-pointer"
             >
               <div className="flex items-center gap-3.5">
                 <div className="w-9 h-9 rounded-xl bg-[#241a13] flex items-center justify-center text-amber-400 group-hover:scale-110 transition-transform">
@@ -243,11 +344,14 @@ export const MainMenuModal: React.FC = () => {
 
             {/* 5. Rules & Reference */}
             <button
-              onClick={() => {
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
                 soundManager.playStep();
                 setShowRulesModal(true);
               }}
-              className="w-full group p-3.5 rounded-2xl bg-[#1b140f] hover:bg-[#261c15] border border-[#382b20] hover:border-amber-700 transition-all flex items-center justify-between active:scale-[0.98]"
+              className="w-full group p-3.5 rounded-2xl bg-[#1b140f] hover:bg-[#261c15] border border-[#382b20] hover:border-amber-700 transition-all flex items-center justify-between active:scale-[0.98] cursor-pointer"
             >
               <div className="flex items-center gap-3.5">
                 <div className="w-9 h-9 rounded-xl bg-[#241a13] flex items-center justify-center text-amber-400 group-hover:scale-110 transition-transform">
@@ -266,11 +370,14 @@ export const MainMenuModal: React.FC = () => {
 
             {/* 6. Credits */}
             <button
-              onClick={() => {
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
                 soundManager.playStep();
                 setShowCreditsModal(true);
               }}
-              className="w-full group p-3.5 rounded-2xl bg-[#1b140f] hover:bg-[#261c15] border border-[#382b20] hover:border-amber-700 transition-all flex items-center justify-between active:scale-[0.98]"
+              className="w-full group p-3.5 rounded-2xl bg-[#1b140f] hover:bg-[#261c15] border border-[#382b20] hover:border-amber-700 transition-all flex items-center justify-between active:scale-[0.98] cursor-pointer"
             >
               <div className="flex items-center gap-3.5">
                 <div className="w-9 h-9 rounded-xl bg-[#241a13] flex items-center justify-center text-amber-400 group-hover:scale-110 transition-transform">
@@ -302,15 +409,6 @@ export const MainMenuModal: React.FC = () => {
         </div>
 
       </div>
-
-      {/* Dedicated New Game Modal */}
-      <NewGameModal
-        isOpen={showNewGameModal}
-        onClose={() => {
-          setShowNewGameModal(false);
-          setShowMainMenu(false);
-        }}
-      />
     </div>
   );
 };

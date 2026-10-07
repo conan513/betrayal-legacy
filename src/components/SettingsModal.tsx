@@ -60,7 +60,7 @@ export const SettingsModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in select-none">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in select-none">
       <div className="relative w-full max-w-2xl bg-[#14100d] border border-[#4a3a2d] rounded-2xl shadow-2xl overflow-hidden flex flex-col text-[#e8ded1]">
         
         {/* Modal Header */}
